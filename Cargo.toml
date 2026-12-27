@@ -1,0 +1,32 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/fwosar/penning"
+publish = false
+
+[workspace.dependencies]
+penning-core = { path = "crates/penning-core" }
+clap = { version = "4", features = ["derive"] }
+command-fds = "0.3"
+libc = "0.2"
+rustix = { version = "1", features = ["fs", "net", "process"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+toml = "1"
+jiff = "1.1"
+flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["ico", "png"] }
+object = { version = "0.41", default-features = false, features = ["read", "std"] }
+sha2 = "0.11"
+tar = { version = "0.4", default-features = false }
+ureq = { version = "3", features = ["json"] }
+
+[workspace.lints.clippy]
+all = "warn"

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Penning
+GenericName=Windows program launcher
+Comment=Run Windows programs on Linux in separate sandboxes
+Exec=penning-ui
+TryExec=penning-ui
+Icon=io.github.fwosar.Penning
+Categories=Game;
+Keywords=Proton;Wine;Windows;Games;
+StartupWMClass=io.github.fwosar.Penning

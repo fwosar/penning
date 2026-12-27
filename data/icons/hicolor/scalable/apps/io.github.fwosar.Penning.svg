@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>Penning</title>
+  <!-- Trap ring and stem: one shape, with the ring's opening cut out. -->
+  <path fill="#7c3aed" fill-rule="evenodd" d="M22 52A44 44 0 1 1 45 90.67V110A10 10 0 0 1 35 120H22ZM32 52A34 34 0 1 0 100 52A34 34 0 1 0 32 52Z"/>
+  <!-- Trap electrodes. -->
+  <path fill="none" stroke="#06b6d4" stroke-width="7.5" stroke-linecap="round" d="M41.5 45A25.5 25.5 0 0 1 90.5 45M41.5 59A25.5 25.5 0 0 0 90.5 59"/>
+  <!-- The trapped proton. -->
+  <circle cx="66" cy="52" r="10.5" fill="#22d3ee"/>
+</svg>
