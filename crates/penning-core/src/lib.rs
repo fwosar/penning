@@ -1,5 +1,6 @@
 pub mod art;
 pub mod chamber;
+mod clipboard;
 pub mod config;
 mod download;
 pub mod found;
@@ -20,6 +21,7 @@ pub mod steamgriddb;
 pub mod supervisor;
 mod tray;
 pub mod voices;
+mod wayland;
 pub mod winetricks;
 
 use std::path::PathBuf;

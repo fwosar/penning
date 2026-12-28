@@ -11,6 +11,8 @@ pub struct Runtime {
     pub lock: PathBuf,
     /// The chamber's filtered session bus.
     pub bus: PathBuf,
+    /// The chamber's restricted Wayland socket.
+    pub wayland: PathBuf,
     /// Output of bubblewrap and the supervisor from the last run.
     pub log: PathBuf,
     /// Output of the last Winetricks run started from the window.
@@ -71,6 +73,7 @@ impl Paths {
             socket: dir.join(format!("{chamber}.sock")),
             lock: dir.join(format!("{chamber}.lock")),
             bus: dir.join(format!("{chamber}.bus")),
+            wayland: dir.join(format!("{chamber}.wayland")),
             log: dir.join(format!("{chamber}.log")),
             winetricks: dir.join(format!("{chamber}.winetricks.log")),
             unit: format!("penning-{chamber}.scope"),
@@ -151,6 +154,12 @@ pub(crate) fn version_key(name: &str) -> Vec<(u64, String)> {
 
 pub fn runtime_dir() -> Result<PathBuf> {
     absolute_variable("XDG_RUNTIME_DIR")
+}
+
+/// The desktop's own Wayland socket, which chambers shouldn't get.
+pub(crate) fn wayland_socket() -> Result<Option<PathBuf>> {
+    let name = env::var_os("WAYLAND_DISPLAY").filter(|name| !name.is_empty());
+    name.map(|name| Ok(runtime_dir()?.join(name))).transpose()
 }
 
 fn absolute_variable(name: &'static str) -> Result<PathBuf> {

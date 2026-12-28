@@ -15,6 +15,10 @@ pub struct Gamescope {
     pub enabled: bool,
     pub fullscreen: bool,
     pub adaptive_sync: bool,
+    /// Lets programs paste text that was copied on the desktop. Left out while
+    /// off, because versions without this setting refuse to read it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub paste: bool,
     /// Window size.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output: Option<Size>,

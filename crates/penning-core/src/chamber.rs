@@ -13,17 +13,19 @@ use rustix::fs::{FlockOperation, flock};
 
 use crate::config::title;
 use crate::launch::{Launch, confine};
-use crate::paths::{Paths, Runtime, tool};
+use crate::paths::{Paths, Runtime, tool, wayland_socket};
 pub use crate::protocol::Running;
 use crate::protocol::{Message, Reply, Settings, Streams, receive, send, send_streams};
 use crate::{Context, Error, Result};
-use crate::{gamemode, launcher, played, tray};
+use crate::{gamemode, launcher, played, tray, wayland};
 
 /// File descriptors the sandbox inherits, besides the seccomp filter.
 pub(crate) const LISTENER_FD: i32 = 4;
 const LOCK_FD: i32 = 5;
 pub(crate) const BUS_FD: i32 = 6;
 pub(crate) const PLAYED_FD: i32 = 7;
+pub(crate) const WAYLAND_FD: i32 = 8;
+pub(crate) const DESKTOP_FD: i32 = 9;
 
 pub(crate) const SUPERVISOR: &str = "/run/penning/supervisor";
 
@@ -283,6 +285,16 @@ fn start(
         Err(_) => io::pipe().context(|| "creating a pipe".into())?.0,
     };
 
+    let desktop = wayland_socket()?;
+    let mut restricted = None;
+    if let Some(desktop) = &desktop {
+        restricted = wayland::restrict(&runtime.wayland, &launch.chamber)?;
+        sandbox.wayland(match restricted {
+            Some(_) => &runtime.wayland,
+            None => desktop,
+        });
+    }
+
     // We hold the lock, so any socket that's still there is stale.
     match fs::remove_file(&runtime.socket) {
         Err(e) if e.kind() != io::ErrorKind::NotFound => {
@@ -313,12 +325,23 @@ fn start(
     // our stderr would then wait for the chamber too.
     let log =
         File::create(&runtime.log).context(|| format!("creating {}", runtime.log.display()))?;
-    let inherited = [
+    let mut inherited = vec![
         (OwnedFd::from(listener), LISTENER_FD),
         (lock.into(), LOCK_FD),
         (bus.into(), BUS_FD),
         (played.into(), PLAYED_FD),
     ];
+    // The restricted socket stays up as long as the supervisor holds this.
+    if let Some(alive) = restricted {
+        inherited.push((alive.into(), WAYLAND_FD));
+    }
+    if settings.pastes()
+        && let Some(desktop) = desktop
+    {
+        let connection = UnixStream::connect(&desktop)
+            .context(|| format!("connecting to {}", desktop.display()))?;
+        inherited.push((connection.into(), DESKTOP_FD));
+    }
     let mut command = confine(&sandbox, &runtime.unit, Some(LOCK_FD), inherited, &program)?;
     command
         // Other programs can join, so the chamber may outlive this process. It

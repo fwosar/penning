@@ -21,6 +21,9 @@ tempfile.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 ureq.workspace = true
+wayrs-client.workspace = true
+wayrs-protocols.workspace = true
+x11rb.workspace = true
 
 [lints]
 workspace = true
