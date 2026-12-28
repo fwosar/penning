@@ -717,6 +717,10 @@ impl Penning {
                 program(|this, key, cx| this.change_favourite(&key, cx)),
             ),
             (
+                "Open folder".into(),
+                program(|this, key, cx| this.open_program_folder(&key, cx)),
+            ),
+            (
                 format!("Open {name}").into(),
                 chamber(|this, name, window, cx| this.open(Place::Chamber(name), window, cx)),
             ),

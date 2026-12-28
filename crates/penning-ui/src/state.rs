@@ -11,7 +11,7 @@ use gpui_kit::*;
 use penning_core::art::{self, Picture};
 use penning_core::chamber::Running;
 use penning_core::config::{self, Config, Global, LATEST, Shortcut, chambers};
-use penning_core::launch::{Launch, Program, program_path};
+use penning_core::launch::{Launch, Program, find_file, program_path};
 use penning_core::paths::Paths;
 use penning_core::played::{self, Played, Record};
 use penning_core::proton::Release;
@@ -887,6 +887,32 @@ impl Penning {
             Err(error) => self.fail(error, cx),
         }
         cx.notify();
+    }
+
+    pub fn open_program_folder(&mut self, key: &Key, cx: &mut Context<Self>) {
+        self.menu = None;
+        match self.program_folder(key) {
+            Ok(folder) => cx.open_with_system(&folder),
+            Err(error) => self.fail(error, cx),
+        }
+        cx.notify();
+    }
+
+    fn program_folder(&self, key: &Key) -> penning_core::Result<PathBuf> {
+        let program = self
+            .program(key)
+            .ok_or_else(|| Error::Refused(format!("there is no program called {}", key.name)))?;
+        let prefix = self.paths.chamber(&key.chamber)?.join("prefix");
+        let file = find_file(program.path.as_ref(), &prefix)?.ok_or_else(|| {
+            Error::Refused(format!(
+                "Wine looks up {} itself, so its folder isn't known",
+                program.path
+            ))
+        })?;
+        file.parent()
+            .filter(|folder| folder.is_dir())
+            .map(PathBuf::from)
+            .ok_or_else(|| Error::Refused(format!("the folder of {} is gone", file.display())))
     }
 
     pub fn share_folder(&mut self, chamber: String, cx: &mut Context<Self>) {
