@@ -127,6 +127,8 @@ A few caveats:
 * Audio access includes the microphone.
 * X11 chambers can see your other X11 windows (Wayland and gamescope don't have this issue).
 * On kernels older than 6.12, that can also apply to Wayland and gamescope chambers with network access, depending on your desktop's X server.
+* If your desktop doesn't support the `security-context-v1` Wayland protocol, chambers get the same Wayland access as any other program, which can include recording the screen and reading the clipboard.
+* With "Paste from desktop" turned on for gamescope, programs in the chamber can read text you copied at any time, not only when you paste. It's off by default.
 * Controllers need to be plugged in before starting the chamber.
 
 ## Files

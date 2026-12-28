@@ -113,7 +113,7 @@ impl Drop for Host {
     fn drop(&mut self) {
         let _ = self.penning("stop", &[]).stderr(Stdio::null()).status();
         if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") {
-            for kind in ["sock", "lock", "bus", "log", "winetricks.log"] {
+            for kind in ["sock", "lock", "bus", "wayland", "log", "winetricks.log"] {
                 let file = PathBuf::from(&dir).join(format!("penning/{}.{kind}", self.chamber));
                 let _ = fs::remove_file(file);
             }
@@ -702,6 +702,14 @@ fn what_is_left_behind_gets_to_save_before_the_chamber_closes() {
     eventually("the state is saved", || {
         fs::read_to_string(&state).is_ok_and(|s| s == "saved\n")
     });
+}
+
+#[test]
+fn programs_cannot_look_into_the_supervisor() {
+    let host = Host::new();
+    let output = host.output("tr '\\0' ' ' </proc/$PPID/cmdline; ls /proc/$PPID/fd");
+    assert!(text(&output).starts_with("/run/penning/supervisor supervise"));
+    assert!(!output.status.success(), "{output:?}");
 }
 
 #[test]

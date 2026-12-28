@@ -58,6 +58,11 @@ impl Settings {
         self.gamescope.is_none() && self.display == Display::X11
     }
 
+    /// Whether programs can paste text that was copied on the desktop.
+    pub fn pastes(&self) -> bool {
+        self.gamescope.as_ref().is_some_and(|g| g.paste)
+    }
+
     pub fn differences(&self, running: &Self) -> Vec<&'static str> {
         [
             (self.proton != running.proton, "Proton version"),

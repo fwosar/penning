@@ -12,7 +12,7 @@ use crate::paths::Paths;
 use crate::{Context, Result, icon};
 
 /// Penning's own desktop ID, and the prefix of all its entries.
-const DESKTOP_ID: &str = "io.github.fwosar.Penning";
+pub(crate) const DESKTOP_ID: &str = "io.github.fwosar.Penning";
 
 pub(crate) fn update(paths: &Paths, chamber: &str, config: &Config) -> Result<()> {
     let icons = paths.chamber(chamber)?.join("icons");

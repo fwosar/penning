@@ -153,6 +153,10 @@ struct Settings {
     /// Let gamescope use adaptive sync.
     #[arg(long)]
     adaptive_sync: Option<Switch>,
+    /// Let programs in gamescope paste text you copied on the desktop. They can
+    /// then read it at any time.
+    #[arg(long)]
+    paste: Option<Switch>,
     /// The size of gamescope's window, e.g. 2560x1440.
     #[arg(long, value_name = "SIZE", value_parser = or_default::<Size>)]
     output: Option<Choice<Size>>,
@@ -337,6 +341,7 @@ impl Settings {
             (&mut gamescope.enabled, self.gamescope),
             (&mut gamescope.fullscreen, self.fullscreen),
             (&mut gamescope.adaptive_sync, self.adaptive_sync),
+            (&mut gamescope.paste, self.paste),
         ] {
             if let Some(switch) = switch {
                 *value = switch.is_on();

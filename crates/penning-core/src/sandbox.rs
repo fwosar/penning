@@ -42,6 +42,9 @@ const SYSTEM_PATHS: &[&str] = &[
 
 const DEVICES: &[&str] = &["/dev/dri", "/dev/snd", "/dev/ntsync"];
 
+/// The name inside the sandbox.
+const WAYLAND_DISPLAY: &str = "wayland-0";
+
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Share {
     pub path: PathBuf,
@@ -68,9 +71,6 @@ impl Sandbox {
     pub fn new(work_dir: impl Into<PathBuf>) -> Result<Self> {
         let home = home()?;
         let runtime_dir = runtime_dir()?;
-        let wayland = env::var_os("WAYLAND_DISPLAY")
-            .filter(|name| !name.is_empty())
-            .map(|name| runtime_dir.join(name));
         let variables = SESSION_VARIABLES
             .iter()
             .filter_map(|&name| Some((name.into(), env::var_os(name)?)))
@@ -78,7 +78,7 @@ impl Sandbox {
         Ok(Self {
             home,
             runtime_dir,
-            wayland,
+            wayland: None,
             x11: None,
             controllers: controllers(),
             binds: Vec::new(),
@@ -107,6 +107,11 @@ impl Sandbox {
         address.push(&target);
         self.bind(socket, &target, false)
             .variable("DBUS_SESSION_BUS_ADDRESS", address)
+    }
+
+    pub fn wayland(&mut self, socket: &Path) -> &mut Self {
+        self.wayland = Some(socket.to_path_buf());
+        self
     }
 
     pub fn variable(&mut self, name: &str, value: impl AsRef<OsStr>) -> &mut Self {
@@ -168,7 +173,7 @@ impl Sandbox {
         args.add(["--perms", "0700", "--dir"]);
         args.push(&self.runtime_dir);
         if let Some(socket) = &self.wayland {
-            args.mount("--ro-bind-try", socket, socket);
+            args.mount("--ro-bind", socket, &self.runtime_dir.join(WAYLAND_DISPLAY));
         }
         for name in ["pipewire-0", "pulse"] {
             let socket = self.runtime_dir.join(name);
@@ -197,9 +202,9 @@ impl Sandbox {
         args.variable("PATH", "/run/current-system/sw/bin:/usr/bin");
         // If no address is set, libraries start their own bus through X11.
         args.variable("DBUS_SESSION_BUS_ADDRESS", "disabled:");
-        if let Some(socket) = &self.wayland {
+        if self.wayland.is_some() {
             args.variable("XDG_SESSION_TYPE", "wayland");
-            args.variable("WAYLAND_DISPLAY", socket.file_name().unwrap_or_default());
+            args.variable("WAYLAND_DISPLAY", WAYLAND_DISPLAY);
         }
         if let Some(display) = &self.x11 {
             args.variable("DISPLAY", display);

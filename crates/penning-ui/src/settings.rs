@@ -969,6 +969,9 @@ impl Penning {
         rows.push(flip("Adaptive sync", gamescope.adaptive_sync, |c| {
             &mut c.gamescope.adaptive_sync
         }));
+        rows.push(flip("Paste from desktop", gamescope.paste, |c| {
+            &mut c.gamescope.paste
+        }));
         rows
     }
 

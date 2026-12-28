@@ -20,12 +20,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use rustix::fs::{CWD, Mode, mkfifoat};
-use rustix::io::{FdFlags, fcntl_setfd};
 use rustix::process::{
-    Pid, Signal, WaitId, WaitIdOptions, kill_process, kill_process_group, waitid,
+    DumpableBehavior, Pid, Signal, WaitId, WaitIdOptions, kill_process, kill_process_group,
+    set_dumpable_behavior, waitid,
 };
 
-use crate::chamber::{BUS_FD, LISTENER_FD, PLAYED_FD, SUPERVISOR};
+use crate::chamber::{BUS_FD, DESKTOP_FD, LISTENER_FD, PLAYED_FD, SUPERVISOR, WAYLAND_FD};
+use crate::clipboard::{self, Desktop};
 use crate::landlock::scope_sockets;
 use crate::played::Recorder;
 use crate::protocol::{
@@ -81,20 +82,39 @@ unsafe fn supervise(settings: &str, display: &[&str]) -> Result<()> {
     let settings = serde_json::from_str(settings)
         .map_err(io::Error::from)
         .context(|| "reading the chamber's settings".into())?;
-    // Held until this process exits, which shuts down the chamber's bus.
-    // SAFETY: the parent passes a pipe under this number.
-    let bus = unsafe { OwnedFd::from_raw_fd(BUS_FD) };
-    fcntl_setfd(&bus, FdFlags::CLOEXEC)
+    // Programs in the chamber run as the same user. Without this, they could
+    // take descriptors from this process where the kernel lets them debug it.
+    set_dumpable_behavior(DumpableBehavior::NotDumpable)
         .map_err(io::Error::from)
-        .context(|| "holding the bus".into())?;
+        .context(|| "protecting the supervisor".into())?;
+    // The chamber's bus and Wayland socket shut down once these are closed.
+    // SAFETY: the parent passes pipes under these numbers, and the second one
+    // only if there is such a socket.
+    let _bus = unsafe { inherit(BUS_FD) }.context(|| "holding the bus".into())?;
+    let _wayland = unsafe { inherit(WAYLAND_FD) }.ok();
     // SAFETY: the parent passes a file under this number.
-    let played = unsafe { OwnedFd::from_raw_fd(PLAYED_FD) };
-    fcntl_setfd(&played, FdFlags::CLOEXEC)
-        .map_err(io::Error::from)
-        .context(|| "holding the play time".into())?;
+    let played = unsafe { inherit(PLAYED_FD) }.context(|| "holding the play time".into())?;
+    // SAFETY: the parent passes a connection under this number if there is one
+    // to use, and no other thread is running yet.
+    let desktop = unsafe { inherit(DESKTOP_FD).ok().map(|fd| Desktop::connect(fd)) };
     // SAFETY: the parent passes its listening socket under this number.
-    unsafe { serve(LISTENER_FD, &settings, display, played.into()) }
+    let listener = unsafe { inherit(LISTENER_FD) }.context(|| "holding the socket".into())?;
+    serve(listener.into(), &settings, display, played.into(), desktop)
         .context(|| "running the supervisor".into())
+}
+
+/// Takes over a descriptor from the parent and keeps it from programs.
+///
+/// # Safety
+///
+/// Nothing else in this process may own `descriptor`.
+unsafe fn inherit(descriptor: RawFd) -> io::Result<OwnedFd> {
+    // SAFETY: this only looks at the number, which may not be open.
+    if unsafe { libc::fcntl(descriptor, libc::F_SETFD, libc::FD_CLOEXEC) } < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: it's open, and the caller promises that nothing else owns it.
+    Ok(unsafe { OwnedFd::from_raw_fd(descriptor) })
 }
 
 /// Runs as gamescope's child. Passes on the environment that gamescope sets for
@@ -111,28 +131,30 @@ fn hold_display() -> Result<()> {
         .context(|| "waiting for the supervisor".into())
 }
 
-/// Serves the socket inherited as `listener` until the chamber is empty.
-///
-/// # Safety
-///
-/// `listener` must be an open listening socket that nothing else owns.
-unsafe fn serve(
-    listener: RawFd,
+/// Runs until the chamber is empty.
+fn serve(
+    listener: UnixListener,
     settings: &Settings,
     display: &[&str],
     played: File,
+    desktop: Option<Desktop>,
 ) -> io::Result<()> {
-    // SAFETY: promised by the caller.
-    let listener = unsafe { OwnedFd::from_raw_fd(listener) };
-    // Don't let programs inherit it.
-    fcntl_setfd(&listener, FdFlags::CLOEXEC)?;
-    let listener = UnixListener::from(listener);
     listener.set_nonblocking(true)?;
 
     let mut display = match display {
         [] => None,
         command => Some(Display::open(command)?),
     };
+    if let Some(desktop) = desktop
+        && let Some(number) = display.as_ref().and_then(|d| d.environment.get("DISPLAY"))
+    {
+        let number = number.clone();
+        thread::spawn(move || {
+            if let Err(error) = clipboard::share(desktop, &number) {
+                eprintln!("supervisor: the desktop's clipboard is not available: {error}");
+            }
+        });
+    }
     // Gamescope and its X server stay until the programs are gone.
     let kept = everything();
     let chamber = Arc::new(Chamber {
